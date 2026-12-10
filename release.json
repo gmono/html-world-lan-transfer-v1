@@ -6,5 +6,10 @@
   "archive": "lan-transfer-1.0.1-windows-x64.zip",
   "sha256": "f9fe660df609bc4aaf15c45469949c42bd9727c323c88edfedac754336b64d40",
   "sourceCommit": "7ad38c1e7ff090d86a918dcde4a3a22b386dddc7",
-  "signed": false
+  "signed": false,
+  "releaseUrl": "https://github.com/gmono/html-world-lan-transfer-v1/releases/tag/v1.0.1-windows",
+  "validation": {
+    "windowsCI": "passed",
+    "windows10Docker": "blocked"
+  }
 }
