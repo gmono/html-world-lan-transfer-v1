@@ -56,8 +56,8 @@ jobs:
       - name: 编译并组装便携包
         shell: pwsh
         env:
-          GITHUB_SHA: ${{ inputs.source_sha }}
-          GITHUB_REPOSITORY: gmono/html-world-lan-transfer-build
+          LAN_SOURCE_COMMIT: ${{ inputs.source_sha }}
+          LAN_SOURCE_REPOSITORY: gmono/html-world-lan-transfer-build
         run: |
           node release/build-windows.mjs "$env:RUNNER_TEMP/nwjs-sdk-v0.121.0-win-x64" "$env:RUNNER_TEMP/nwjs-sdk-v0.121.0-win-x64" "$env:RUNNER_TEMP/lan-transfer-1.0.2-windows-x64"
           if($LASTEXITCODE -ne 0){throw '构建失败'}
