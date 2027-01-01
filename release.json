@@ -1,15 +1,24 @@
 {
   "name": "近传",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "platform": "windows-x64",
+  "entry": "lan-transfer-1.0.2-windows-x64/nw.exe",
+  "archive": "lan-transfer-1.0.2-windows-x64.zip",
+  "bytes": 243026531,
+  "sha256": "c1d7aa99870ea81309e076469c5b68799c6c15b9b1301106ec9f691da34e73ef",
+  "sourceRepository": "gmono/html-world-lan-transfer-build",
+  "sourceCommit": "d5514178b8fca7f08b7120839afd5a9773ae7e3b",
   "nw": "0.121.0",
-  "archive": "lan-transfer-1.0.1-windows-x64.zip",
-  "sha256": "f9fe660df609bc4aaf15c45469949c42bd9727c323c88edfedac754336b64d40",
-  "sourceCommit": "7ad38c1e7ff090d86a918dcde4a3a22b386dddc7",
   "signed": false,
-  "releaseUrl": "https://github.com/gmono/html-world-lan-transfer-v1/releases/tag/v1.0.1-windows",
-  "validation": {
-    "windowsCI": "passed",
-    "windows10Docker": "blocked"
-  }
+  "ci": {
+    "url": "https://github.com/gmono/html-world-lan-transfer-v1/actions/runs/53205313149",
+    "runId": 53205313149,
+    "providerChecks": 26,
+    "runtimeChecks": 23,
+    "platform": "win32",
+    "passed": true
+  },
+  "release": "https://github.com/gmono/html-world-lan-transfer-v1/releases/tag/v1.0.2-windows",
+  "download": "https://github.com/gmono/html-world-lan-transfer-v1/releases/download/v1.0.2-windows/lan-transfer-1.0.2-windows-x64.zip",
+  "notes": "完整解压后运行 nw.exe。包含对话网关、多会话切换、@ 提及、消息转发、桌面 splitter 与自绘右键菜单；非会话视图隐藏会话栏。未进行代码签名；真实手机、跨机器 Wi-Fi、防火墙与大文件性能尚未验收。"
 }
