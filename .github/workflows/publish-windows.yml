@@ -1,0 +1,64 @@
+name: 发布已验收的 Windows 成品
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 本仓库已成功的 Windows 构建运行编号
+        required: true
+        type: string
+      sha256:
+        description: 已在本地核对的发行 ZIP SHA-256
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'gmono/html-world-lan-transfer-v1' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 核对构建身份
+        uses: actions/github-script@v7
+        env:
+          BUILD_RUN_ID: ${{ inputs.run_id }}
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+        with:
+          script: |
+            if (!/^\d+$/.test(process.env.BUILD_RUN_ID)) throw new Error('运行编号无效');
+            if (!/^[0-9a-f]{64}$/.test(process.env.EXPECTED_SHA256)) throw new Error('SHA-256 无效');
+            const {data: run} = await github.rest.actions.getWorkflowRun({...context.repo, run_id: Number(process.env.BUILD_RUN_ID)});
+            if (run.conclusion !== 'success' || run.path !== '.github/workflows/windows.yml' || run.event !== 'workflow_dispatch' || run.actor.login !== context.repo.owner) throw new Error('必须使用本仓库所有者手动执行且成功的 Windows 构建');
+      - uses: actions/download-artifact@v4
+        with:
+          name: lan-transfer-1.0.2-windows-x64
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: final
+      - name: 核对发行包与原生运行报告
+        env:
+          EXPECTED_SHA256: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          cd final
+          sha256sum --check lan-transfer-1.0.2-windows-x64.zip.sha256
+          test "$(sha256sum lan-transfer-1.0.2-windows-x64.zip | cut -d ' ' -f 1)" = "$EXPECTED_SHA256"
+          node -e 'const r=require("./windows-validation.json");if(r.passed!==true||r.phase!=="complete"||r.build?.version!=="1.0.2"||r.build?.platform!=="windows-x64"||!Array.isArray(r.checks)||r.checks.length<20)throw Error("原生运行报告未通过")'
+      - name: 发布便携 ZIP 与校验文件
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          Windows x64 便携版。完整解压后运行 nw.exe，保留旁边的 DLL、BIN 和资源文件。
+          接收文件保存在 data/收到的文件，状态保存在 data/.data；目录需要可写权限。
+          手机连接同一局域网，在电脑窗口中选择“连接设备”扫码或打开显示的地址。服务使用 TCP 8787，局域网发现使用 UDP 8788。
+
+          免费 Windows CI 已完成回归测试与最终成品实际操作检查：https://github.com/$GH_REPO/actions/runs/$BUILD_RUN_ID
+
+          未进行代码签名；真实手机、跨机器 Wi-Fi、防火墙与大文件性能尚未验收。
+          EOF
+          gh release create v1.0.2-windows final/lan-transfer-1.0.2-windows-x64.zip final/lan-transfer-1.0.2-windows-x64.zip.sha256 --title '近传 1.0.2 · Windows x64' --notes-file "$RUNNER_TEMP/release-notes.md"

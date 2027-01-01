@@ -1,0 +1,81 @@
+name: 近传 Windows 免费标准 CI
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 私有源码完整40位提交SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'gmono/html-world-lan-transfer-v1' && github.actor == github.repository_owner
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: source/局域网文件传输助手/v1
+    steps:
+      - name: 校验固定源码提交
+        shell: pwsh
+        working-directory: ${{ github.workspace }}
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          if($env:SOURCE_SHA -notmatch '^[0-9a-f]{40}$'){throw '必须指定完整源码SHA'}
+      - uses: actions/checkout@v4
+        with:
+          repository: gmono/html-world-lan-transfer-build
+          ref: ${{ inputs.source_sha }}
+          ssh-key: ${{ secrets.SOURCE_DEPLOY_KEY }}
+          persist-credentials: false
+          show-progress: false
+          path: source
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: 回归测试
+        shell: pwsh
+        run: node --test tests/*.test.cjs
+      - name: 下载并核对官方 NW.js
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $base='https://dl.nwjs.io/v0.121.0/'
+          $archives=@{
+            'nwjs-sdk-v0.121.0-win-x64.zip'='d060ccba3f91e7342707e8b1b067edf6ba0d8fa4520f27e9a239035eef1655da'
+            'nwjs-v0.121.0-win-x64.zip'='3b211cec7b6bb487a4cff75599eefd7a4bcdb012b0a2688d533fcf3b3ffea05d'
+          }
+          foreach($name in $archives.Keys){
+            $file=Join-Path $env:RUNNER_TEMP $name
+            Invoke-WebRequest ($base+$name) -OutFile $file
+            if((Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $archives[$name]){throw '官方 SHA-256 校验失败'}
+            Expand-Archive $file -DestinationPath $env:RUNNER_TEMP
+          }
+      - name: 编译并组装便携包
+        shell: pwsh
+        env:
+          GITHUB_SHA: ${{ inputs.source_sha }}
+          GITHUB_REPOSITORY: gmono/html-world-lan-transfer-build
+        run: |
+          node release/build-windows.mjs "$env:RUNNER_TEMP/nwjs-sdk-v0.121.0-win-x64" "$env:RUNNER_TEMP/nwjs-sdk-v0.121.0-win-x64" "$env:RUNNER_TEMP/lan-transfer-1.0.2-windows-x64"
+          if($LASTEXITCODE -ne 0){throw '构建失败'}
+          $zip="$env:RUNNER_TEMP/lan-transfer-1.0.2-windows-x64.zip"
+          Compress-Archive "$env:RUNNER_TEMP/lan-transfer-1.0.2-windows-x64" $zip -CompressionLevel Optimal
+          $hash=(Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          [IO.File]::WriteAllText($zip+'.sha256', $hash+'  lan-transfer-1.0.2-windows-x64.zip'+"`n")
+      - name: 实际运行成品与传输验收
+        shell: pwsh
+        run: |
+          ./release/verify-windows.ps1 -Archive "$env:RUNNER_TEMP/lan-transfer-1.0.2-windows-x64.zip" -Report "$env:RUNNER_TEMP/windows-validation.json" -TestRoot "$env:RUNNER_TEMP/lan-runtime-validation"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lan-transfer-1.0.2-windows-x64
+          path: |
+            ${{ runner.temp }}/lan-transfer-1.0.2-windows-x64.zip
+            ${{ runner.temp }}/lan-transfer-1.0.2-windows-x64.zip.sha256
+            ${{ runner.temp }}/windows-validation.json
+          if-no-files-found: error
+          retention-days: 14
